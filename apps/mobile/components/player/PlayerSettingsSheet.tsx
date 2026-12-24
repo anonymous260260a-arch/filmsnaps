@@ -40,9 +40,9 @@ interface PlayerSettingsSheetProps {
   screenFit: "contain" | "cover" | "fill";
   onSelectFit: (fit: "contain" | "cover" | "fill") => void;
   /** Subtitle vertical position — bottom margin as a fraction of the
-   *  surface, or null = auto (orientation-aware default). */
-  subtitleBottomMargin: number | null;
-  onSelectSubtitleMargin: (fraction: number | null) => void;
+   *  surface. */
+  subtitleBottomMargin: number;
+  onSelectSubtitleMargin: (fraction: number) => void;
   lockAvailable: boolean;
   isLocked: boolean;
   onLock: () => void;
@@ -53,14 +53,12 @@ const SPEED_OPTIONS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
 /** Subtitle vertical position — Media3 SubtitleView bottom padding fraction
  *  (stock Media3 default is 0.08, so "Bottom" = that exact stock look).
- *  "Auto" (null) is the default: Low in portrait, Middle in landscape —
- *  the player resolves it from the current window dimensions. */
+ *  Low (0.14) is the default. */
 const SUBTITLE_POS_OPTIONS: {
-  value: number | null;
+  value: number;
   label: string;
   hint: string;
 }[] = [
-  { value: null, label: "Auto", hint: "Low in portrait, Middle in landscape" },
   { value: 0.08, label: "Bottom", hint: "Stock Media3 position" },
   { value: 0.14, label: "Low", hint: "Slightly lifted — clears overlays" },
   { value: 0.2, label: "Middle", hint: "Comfortably above the controls" },
@@ -134,10 +132,8 @@ export function PlayerSettingsSheet({
   const [draftFit, setDraftFit] = useState<"contain" | "cover" | "fill" | null>(
     null,
   );
-  // Tri-state: undefined = no draft yet, null = "Auto" pinned, number = pinned.
-  const [draftSubPos, setDraftSubPos] = useState<number | null | undefined>(
-    undefined,
-  );
+  // undefined = no draft yet, number = selected position.
+  const [draftSubPos, setDraftSubPos] = useState<number | undefined>(undefined);
   const [draftAudio, setDraftAudio] = useState<string | null>(null);
   useEffect(() => {
     if (!visible) {
@@ -271,11 +267,7 @@ export function PlayerSettingsSheet({
                   draftSubPos !== undefined
                     ? draftSubPos
                     : subtitleBottomMargin;
-                const isSelected =
-                  option.value === null
-                    ? activePos === null
-                    : activePos !== null &&
-                      Math.abs(activePos - option.value) < 0.001;
+                const isSelected = Math.abs(activePos - option.value) < 0.001;
                 return (
                   <TouchableOpacity
                     key={option.label}

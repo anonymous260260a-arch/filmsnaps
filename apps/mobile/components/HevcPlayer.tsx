@@ -37,7 +37,6 @@ import { VideoView, useVideoPlayer, type VideoPlayer } from "expo-video";
 import { Ionicons } from "@expo/vector-icons";
 import * as ScreenOrientation from "expo-screen-orientation";
 import * as KeepAwake from "expo-keep-awake";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../theme/colors";
 import { ExpoVideoAdapter } from "./player/ExpoVideoAdapter";
 import { PlayerOverlay } from "./player/PlayerOverlay";
@@ -2708,66 +2707,27 @@ export function HevcPlayer({
     return `Trying source ${n} of ${links?.length ?? 0}${detail ? ` — ${detail}` : ""}`;
   })();
 
-  // ── Edge-to-edge video surface insets (Bug: landscape subtitle/video cut) ──
-  // The app draws edge-to-edge, so a 100%×100% video surface extends under the
-  // transparent gesture-nav / status bars. Media3 renders subtitles anchored
-  // to the surface's bottom edge and the video frame bleeds into the system
-  // bars — the surface must shrink by the system-bar insets in fullscreen.
-  // The overlay already lifts itself (+36 landscape); the surface never did.
-  const insets = useSafeAreaInsets();
+  // ── Edge-to-edge video surface ──
+  // The video always fills its container edge-to-edge. System-bar insets are
+  // applied to chrome, never to the native surface: they are stale while
+  // rotating, and squeezing the surface shifts or clips the Android video.
   const { width: winW, height: winH } = useWindowDimensions();
-  // In fullscreen the video surface must live INSIDE the system bars (they're
-  // transparent and this app draws edge-to-edge): Media3 anchors subtitles to
-  // the surface's bottom edge, so a surface that reaches the physical screen
-  // bottom puts subtitles under the gesture-nav bar and bleeds the frame into
-  // system UI. Absolute-positioning with per-edge insets is the geometry that
-  // CANNOT overflow: top/left/right/bottom pin all four edges inward.
-  // (Margins on a 100%-height view were tried and are wrong — Yoga adds
-  // margins OUTSIDE percentage sizes, growing the footprint instead.)
-  //
   // Applies whenever the surface fills the SCREEN:
   //   - isFullscreen: expanded fullscreen box
   //   - physical landscape (rotated without the button): full-height box
   //   - standalone HevcPlayer (no externalFullscreen prop, e.g. Falix): the
   //     container is the page's flex:1 — always full screen, portrait too
-  // The unified-page portrait 50% box keeps the old geometry on purpose
-  // (YouTube-style flush-top; its bottom sits mid-screen, clear of nav UI).
   const surfaceFillsScreen =
     isFullscreen || winW > winH || externalFullscreen === undefined;
-  const videoSurfaceStyle = useMemo(
-    () =>
-      surfaceFillsScreen
-        ? {
-            position: "absolute" as const,
-            top: insets.top,
-            bottom: insets.bottom,
-            left: insets.left,
-            right: insets.right,
-          }
-        : styles.video,
-    [
-      surfaceFillsScreen,
-      insets.top,
-      insets.bottom,
-      insets.left,
-      insets.right,
-      winW,
-      winH,
-    ],
-  );
 
   // Subtitle position — Media3 anchors subtitles to the surface's bottom
-  // edge; the user-lifted fraction (settings) raises them so they sit clear
-  // of the progress bar / gesture-nav zone. null = auto (the default): Low
-  // (0.14) in portrait, Middle (0.2) in landscape — the landscape surface
-  // is the full screen, so the lifted default sits differently there. An
-  // explicit pin (any number) wins in both orientations. Android-only
-  // native prop (patched expo-video); other platforms ignore it.
-  const subtitleMarginFraction =
-    settings.subtitleBottomMargin ?? (winW > winH ? 0.2 : 0.14);
+  // edge; the bottom-padding fraction (settings) raises them so they sit
+  // clear of the progress bar / gesture-nav zone. Low (0.14) is the default.
+  // Android-only native prop (patched expo-video); other platforms ignore it.
+  const subtitleMarginFraction = settings.subtitleBottomMargin;
   // [SubPos] logs: value handed to the native VideoView prop. Fires when the
-  // setting changes (or orientation default switches) — anime issue is this
-  // value changing but subs not moving (native) vs never changing (JS).
+  // setting changes — anime issue is this value changing but subs not moving
+  // (native) vs never changing (JS).
   useEffect(() => {
     console.log(
       `[SubPos] prop value=${subtitleMarginFraction.toFixed(3)} rawSetting=${
@@ -2783,8 +2743,7 @@ export function HevcPlayer({
   ]);
   // Immersive video — while the surface fills the screen, the VideoView hides
   // the OS status + navigation bars (native patch) and restores them on
-  // unmount / focus loss. No edge-to-edge letterboxing surprises: safe-area
-  // insets collapse to ~0 while immersive, so the surface re-expands cleanly.
+  // unmount / focus loss.
   //
   // The native setter only applies immersiveMode when the prop CHANGES while
   // the view is attached. A remount (next-episode → links refetch → spinner
@@ -2828,7 +2787,7 @@ export function HevcPlayer({
           ]}
         >
           <VideoView
-            style={videoSurfaceStyle}
+            style={styles.video}
             player={player}
             nativeControls={false}
             allowsPictureInPicture={false}

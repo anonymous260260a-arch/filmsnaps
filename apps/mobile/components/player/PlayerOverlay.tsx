@@ -711,17 +711,14 @@ export function PlayerOverlay({
     opacity: overlayOpacity.value,
   }));
 
-  // In portrait the video extends under the status bar (flush-top, YouTube-
-  // style), so chrome clears it; in fullscreen the OS bar is hidden, but the
-  // system nav/gesture area can still overlap the bottom in landscape — keep
-  // whatever inset exists and always retain an 8dp floor so the timeline can
-  // never sit under system UI. Physical landscape adds a fixed lift: its
-  // bottom inset is often ~0 (gesture nav), which left the progress bar
-  // hugging the screen edge.
+  // In fullscreen the OS bar is hidden, but the system nav/gesture area can
+  // still overlap the bottom. The 44dp scrub target already extends ~22dp
+  // below the visual track, so landscape needs only a small bottom padding.
   const isLandscape = windowWidth > windowHeight;
   const paddingTop = Math.max(insets.top, isFullscreen ? 8 : 0);
-  const paddingBottom =
-    Math.max(insets.bottom, isFullscreen ? 8 : 0) + (isLandscape ? 36 : 0);
+  const bottomBarPadding = isLandscape
+    ? Math.max(insets.bottom, 2) + 4
+    : Math.max(insets.bottom, isFullscreen ? 8 : 0) + 10;
 
   const formattedCurrentTime = formatTime(currentTime);
   const formattedDuration = formatTime(duration);
@@ -1031,7 +1028,7 @@ export function PlayerOverlay({
             colors={["transparent", "rgba(0,0,0,0.45)", "rgba(0,0,0,0.88)"]}
             style={[
               styles.bottomBarGradient,
-              { paddingBottom: paddingBottom + 10 },
+              { paddingBottom: bottomBarPadding },
             ]}
             pointerEvents="box-none"
           >
@@ -1107,7 +1104,7 @@ export function PlayerOverlay({
       {/* Skip Intro/Recap — stays tappable even when the controls are hidden */}
       {skipLabel && onSkipSegment && !overlaySuppressed && !isLocked && (
         <TouchableOpacity
-          style={[styles.skipSegmentBtn, { bottom: paddingBottom + 112 }]}
+          style={[styles.skipSegmentBtn, { bottom: bottomBarPadding + 102 }]}
           onPress={() => {
             trackFeatureUsed("skip_intro", "player");
             onSkipSegment();

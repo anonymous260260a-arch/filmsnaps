@@ -654,7 +654,7 @@ export function VideoWebView({
   earlyPlayerKey,
   earlyPlayerUrl,
 }: VideoWebViewProps) {
-  useKeepAwake();
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const insets = useSafeAreaInsets();
   const { settings, updateSetting } = useSettings();
   const settingsRef = useRef(settings);
@@ -665,6 +665,10 @@ export function VideoWebView({
   // so the progress bar overflowed past the screen. Landscape always gets
   // the full-height box.
   const isPhysicalLandscape = SCREEN_WIDTH > SCREEN_HEIGHT;
+  // Native root height leads useWindowDimensions during rotation, so the
+  // full-height player box never waits on the stale window dimension.
+  const [rootHeight, setRootHeight] = useState<number | null>(null);
+  const playerFullHeight = rootHeight ?? SCREEN_HEIGHT;
   const webViewRef = useRef<PlayerWebViewRef>(null);
   // Ad-suppression spray (expert V4 §4A): timers for the onLoadingStart
   // re-injection retries. The bundle's boot guard makes re-injection
@@ -2649,7 +2653,13 @@ export function VideoWebView({
   const isErrorState = loadState.type === "FAILED";
 
   return (
-    <View className="flex-1 bg-black">
+    <View
+      className="flex-1 bg-black"
+      onLayout={(e) => {
+        const { height } = e.nativeEvent.layout;
+        setRootHeight((prev) => (prev === height ? prev : height));
+      }}
+    >
       {/* ── Controls overlay — same top bar / source pill for every provider.
           Direct provider (HEVC): fully suppressed — HevcPlayer's native
           PlayerOverlay owns ALL chrome (close, fullscreen, source, audio,
@@ -2817,7 +2827,7 @@ export function VideoWebView({
       <View
         style={
           (isDirect && directFullscreen) || isPhysicalLandscape
-            ? { flex: 1 }
+            ? { height: playerFullHeight }
             : !isFullscreen
               ? {
                   // Direct/nxsha: portrait window, flush to the top. FIXED
@@ -2833,7 +2843,7 @@ export function VideoWebView({
                   // extends under the status bar; its overlay handles insets.
                   marginTop: isDirect ? 0 : insets.top + 40,
                 }
-              : { flex: 1 }
+              : { height: playerFullHeight }
         }
       >
         {isDirect ? (

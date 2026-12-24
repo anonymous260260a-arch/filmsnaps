@@ -18,14 +18,8 @@ import { useUpdateCheck } from "../hooks/useUpdateCheck";
  * When ready, shows "Restart to update" prompt.
  */
 export function UpdateOverlay() {
-  const {
-    phase,
-    progress,
-    showRestartPrompt,
-    isDownloading,
-    errorMessage,
-    applyUpdate,
-  } = useUpdateCheck();
+  const { progress, showRestartPrompt, isDownloading, applyUpdate } =
+    useUpdateCheck();
 
   return (
     <>
@@ -41,15 +35,6 @@ export function UpdateOverlay() {
               <View style={[styles.progressFill, { width: `${progress}%` }]} />
             </View>
           )}
-        </View>
-      )}
-
-      {/* ── Error indicator ── */}
-      {phase === "error" && errorMessage && (
-        <View style={[styles.bar, styles.errorBar]}>
-          <Text style={styles.errorText} numberOfLines={1}>
-            Update error: {errorMessage}
-          </Text>
         </View>
       )}
 
@@ -166,12 +151,5 @@ const styles = StyleSheet.create({
     height: "100%",
     backgroundColor: colors.secondary,
     borderRadius: 2,
-  },
-  errorBar: {
-    borderTopColor: colors.red400,
-  },
-  errorText: {
-    color: colors.red400,
-    fontSize: 13,
   },
 });
